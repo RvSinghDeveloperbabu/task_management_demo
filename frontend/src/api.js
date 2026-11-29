@@ -14,8 +14,16 @@ async function request(path, options = {}) {
   return body;
 }
 
-export const fetchTasks = () => request("/tasks");
+export const fetchTasks = ({ page, status, query }) => {
+  const params = new URLSearchParams({ page });
+  if (status) params.set("status", status);
+  if (query) params.set("q", query);
+  return request(`/tasks?${params}`);
+};
 export const fetchInfo = () => request("/info");
-export const createTask = (title) =>
-  request("/tasks", { method: "POST", body: JSON.stringify({ task: { title } }) });
+export const createTask = (title, sleepSeconds) =>
+  request("/tasks", {
+    method: "POST",
+    body: JSON.stringify({ task: { title, sleep_seconds: sleepSeconds } }),
+  });
 export const deleteTask = (id) => request(`/tasks/${id}`, { method: "DELETE" });

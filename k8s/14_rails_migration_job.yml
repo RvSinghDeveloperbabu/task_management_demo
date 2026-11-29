@@ -16,12 +16,8 @@ spec:
         envFrom:
           - configMapRef: {name: task-app-configmap}
           - secretRef: {name: task-app-secret}
-        volumeMounts:
-        - name: rds-ca-cert
-          mountPath: /app/config/certs
-          readOnly: true
-      volumes:
-      - name: rds-ca-cert
-        configMap:
-          name: rds-ca-cert
       restartPolicy: Never
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:17-alpine
+        command: ["sh", "-c", "until pg_isready -h postgres-service -p 5432; do sleep 3; done"]

@@ -7,14 +7,12 @@ class TaskProcessorJob
 
   sidekiq_options queue: "default", retry: 3
 
-  PROCESSING_SECONDS = Integer(ENV.fetch("TASK_PROCESSING_SECONDS", 5))
-
   def perform(task_id)
     task = Task.find_by(id: task_id)
     return if task.nil? || task.done?
 
     task.update!(status: "processing")
-    sleep PROCESSING_SECONDS
+    sleep task.sleep_seconds
 
     task.update!(
       status: "done",

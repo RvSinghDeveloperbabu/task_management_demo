@@ -4,7 +4,7 @@ metadata:
   name: rails-sidekiq-app
   namespace: task-app-namespace
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: rails-sidekiq-app
@@ -34,12 +34,4 @@ spec:
           limits:
             memory: "128Mi"
             cpu: "500m"
-        volumeMounts:
-          - name: rds-ca-cert
-            mountPath: /app/config/certs
-            readOnly: true
-      volumes:
-      - name: rds-ca-cert
-        configMap:
-          name: rds-ca-cert
           

@@ -9,6 +9,9 @@ x-backend-env: &backend-env
   # Placeholder for local use only. In Kubernetes this comes from a Secret.
   SECRET_KEY_BASE: ${SECRET_KEY_BASE:-local-dev-only-placeholder-do-not-use-in-real-environments-0123456789abcdef}
   RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-info}
+  # Sidekiq web UI login. The UI stays off unless both are set.
+  SIDEKIQ_USERNAME: ${SIDEKIQ_USERNAME:-}
+  SIDEKIQ_PASSWORD: ${SIDEKIQ_PASSWORD:-}
 
 services:
   postgres:

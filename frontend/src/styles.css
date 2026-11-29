@@ -56,9 +56,10 @@ h1 { margin: 0; font-size: 1.8rem; }
 .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 code { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.form { display: flex; gap: 8px; margin-bottom: 16px; }
-.form input {
-  flex: 1;
+.form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 16px; }
+.form input,
+.filters input,
+.filters select {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -66,7 +67,13 @@ code { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space
   color: var(--text);
   font-size: 1rem;
 }
-.form button {
+.form .title-input { flex: 1; min-width: 200px; }
+.sleep-field { display: flex; flex-direction: column; gap: 4px; }
+.sleep-field input { width: 140px; }
+.filters { display: flex; gap: 8px; margin-bottom: 16px; }
+.filters input { flex: 1; min-width: 0; }
+.form button,
+.pagination button {
   padding: 10px 18px;
   border: 0;
   border-radius: 8px;
@@ -75,7 +82,17 @@ code { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space
   font-size: 1rem;
   cursor: pointer;
 }
-.form button:disabled { opacity: 0.5; cursor: not-allowed; }
+.form button:disabled,
+.pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--muted);
+}
 
 .error { color: #c53030; }
 
