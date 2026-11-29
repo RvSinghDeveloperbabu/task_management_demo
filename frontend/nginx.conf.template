@@ -22,6 +22,16 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # Sidekiq web UI is served by Rails and protected by a username and password.
+    # $http_host keeps the port, so links and redirects stay correct.
+    location /sidekiq {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # Single-page app fallback
     location / {
         try_files $uri /index.html;

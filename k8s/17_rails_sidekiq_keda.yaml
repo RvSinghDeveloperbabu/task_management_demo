@@ -1,0 +1,17 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rails-sidekiq-scaler
+  namespace: task-app-namespace
+spec:
+  scaleTargetRef:
+    name: rails-sidekiq-app
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+    - type: redis
+      metadata:
+        address: redis-service.task-app-namespace.svc.cluster.local:6379
+        databaseIndex: "0"
+        listName: queue:default
+        listLength: "100"

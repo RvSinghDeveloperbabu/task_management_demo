@@ -4,7 +4,7 @@ metadata:
   name: rails-api-app
   namespace: task-app-namespace
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: rails-api-app
@@ -18,7 +18,7 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
-        runAsUser: 10001
+        runAsUser: 1000
         seccompProfile: {type: RuntimeDefault}
       containers:
       - name: task-app-app
@@ -33,10 +33,6 @@ spec:
           limits:
             memory: "768Mi"
             cpu: "1"
-        volumeMounts:
-        - name: rds-ca-cert
-          mountPath: /app/config/certs
-          readOnly: true
         ports:
         - containerPort: 3000
         startupProbe:
@@ -47,18 +43,14 @@ spec:
           periodSeconds: 10
         readinessProbe:
           httpGet: 
-            path: /health
+            path: /ready
             port: 3000
           initialDelaySeconds: 5
         livenessProbe:
           httpGet:
-            path: /ready
+            path: /health
             port: 3000
           initialDelaySeconds: 15
-      volumes:
-      - name: rds-ca-cert
-        configMap:
-          name: rds-ca-cert
 ---
 apiVersion: v1
 kind: Service
