@@ -1,36 +1,32 @@
 
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: redis
   namespace: task-app-namespace
-
 spec:
   replicas: 1
-
   selector:
     matchLabels:
       app: redis
-
   template:
     metadata:
       labels:
         app: redis
-
     spec:
       containers:
         - name: redis
           image: redis:7-alpine
-
           ports:
             - containerPort: 6379
               name: redis
-
           command:
             - redis-server
             - --appendonly
             - "yes"
-
+          volumeMounts:
+            - name: redis-data
+              mountPath: /data
           resources:
             requests:
               cpu: 100m
@@ -38,7 +34,6 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
-
           readinessProbe:
             exec:
               command:
@@ -46,7 +41,6 @@ spec:
                 - ping
             initialDelaySeconds: 5
             periodSeconds: 10
-
           livenessProbe:
             exec:
               command:
@@ -54,6 +48,14 @@ spec:
                 - ping
             initialDelaySeconds: 15
             periodSeconds: 20
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
 
 ---
 apiVersion: v1
