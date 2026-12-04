@@ -82,6 +82,7 @@ The number at the start of each name sets the order in which `kubectl` reads the
 | `04_logstash.yaml`      | ConfigMap, Deployment, Service                  | Cleans the logs                    |
 | `05_filebeat_rbac.yaml` | ServiceAccount, ClusterRole, ClusterRoleBinding | Permission to read pod information |
 | `06_filebeat.yaml`      | ConfigMap, DaemonSet                            | Collects the logs                  |
+| `07_kibana_ingress.yaml` | Ingress (optional, see section 8)              | Opens Kibana without port-forward  |
 
 `kubectl apply -f k8s/` does **not** include this folder, because it does not read
 subfolders. `kubectl` skips the `.md` files.
@@ -184,6 +185,67 @@ kubectl port-forward svc/kibana 5601 -n task-app-logging
 
 - Elasticsearch: <http://localhost:9200> (JSON answers, use `curl`)
 - Kibana: <http://localhost:5601> (the web page)
+
+### Open Kibana without port-forward (Ingress)
+
+`port-forward` must be started again every time, and it stops when the terminal closes. An
+**Ingress** is a better way. It is a rule that says "if the web address is
+`kibana.localhost`, send the traffic to the Kibana Service".
+
+Your cluster already has the **ingress-nginx** controller (class `nginx`). It listens on
+`localhost:80` and already serves the task app. You only add one rule file.
+
+**Status:** this file is optional and is **not created yet**. Create it when you are ready.
+
+File `k8s/logging/07_kibana_ingress.yaml`:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kibana-ingress
+  namespace: task-app-logging
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: kibana.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kibana
+                port:
+                  number: 5601
+```
+
+What each part means:
+
+| Setting                      | Meaning                                                                          |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| `namespace`                  | Must be the **same namespace** as the Service (`task-app-logging`)               |
+| `ingressClassName: nginx`    | Use the ingress-nginx controller that is already installed                       |
+| `host: kibana.localhost`     | The web address. Your Mac and browser send `*.localhost` to your own machine, so no `/etc/hosts` edit is needed |
+| `path: /` with `Prefix`      | Every page under this address goes to Kibana                                     |
+| `backend.service`            | The Service `kibana` on port `5601`                                              |
+
+Steps:
+
+```bash
+kubectl apply --dry-run=server -f k8s/logging/07_kibana_ingress.yaml   # check only
+kubectl apply -f k8s/logging/07_kibana_ingress.yaml
+kubectl get ingress -n task-app-logging
+```
+
+Then open <http://kibana.localhost>. You can stop the Kibana `port-forward`.
+
+- The task app keeps working. Its Ingress matches any host, and this rule matches only
+  `kibana.localhost`. The more specific name wins.
+- **Do not add Elasticsearch to an Ingress.** It has no password (security is off).
+- Kibana has no login either. This is fine on your own Mac. Before using it on a real server,
+  turn on security first (see section 15).
+- To remove it: `kubectl delete -f k8s/logging/07_kibana_ingress.yaml`
 
 ## 9. Check that it works
 
@@ -311,7 +373,7 @@ change is made, update the matching document.
 | Point                                            | Why it matters                                                                                     |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | Elasticsearch has `xpack.security.enabled=false` | No password and no HTTPS. Any pod in the cluster can read or delete the logs. Use only on your Mac |
-| There is no Ingress for these tools              | They are reachable only through `kubectl port-forward`. Keep it that way                           |
+| Ingress is only for Kibana, and only on `localhost` | Elasticsearch stays inside the cluster (`port-forward` only). Kibana has no login, so never expose it outside your Mac |
 | Filebeat runs as **root** and reads node folders | Log collectors need this to read the files. The folders are mounted **read-only**                  |
 | Logs may contain private data                    | Request URLs, user names and IP addresses are stored. Do not share the index                       |
 | The Sidekiq user name appears in web logs        | `remote_user` shows who opened the Sidekiq page. The password is **not** logged                    |

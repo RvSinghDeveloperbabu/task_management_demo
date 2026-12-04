@@ -102,6 +102,19 @@ kubectl port-forward svc/kibana 5601 -n task-app-logging
 Open <http://localhost:5601>. If you see "Kibana server is not ready yet", wait a minute and
 reload. If a welcome page appears, choose to explore on your own.
 
+### Without port-forward (Ingress)
+
+You can open Kibana at <http://kibana.localhost> with no `port-forward`. This needs an
+**optional** Ingress file, `07_kibana_ingress.yaml`, which is **not created yet**. The full
+file and the steps are in section 8 of the [overview](README.md). In short:
+
+```bash
+kubectl apply -f k8s/logging/07_kibana_ingress.yaml
+```
+
+The Ingress must be in the same namespace as the Service (`task-app-logging`). It uses the
+ingress-nginx controller that already runs in your cluster.
+
 ## 5. First check: Dev Tools
 
 1. Open the menu (top left) and choose **Management, Dev Tools**.
@@ -192,6 +205,7 @@ More ideas:
 | A new field is missing                   | Refresh the fields of the data view                                                      |
 | A search on a name gives strange results | Use the `.keyword` form                                                                  |
 | Port 5601 does not answer                | The `port-forward` command stopped. Start it again                                       |
+| `kibana.localhost` does not open         | Check `kubectl get ingress -n task-app-logging`, and that the Ingress file was applied   |
 
 ## 10. Things to know
 
@@ -213,5 +227,6 @@ document describes the setup **as it is today**.
 | Turn on login                             | Idea        | Needs Elasticsearch security first, then a Kibana user and password |
 | Set Kibana encryption keys                | Idea        | Only needed for alerting and to keep sessions                       |
 | Save a ready-made dashboard               | Idea        | Export it from Kibana and keep the file in this folder              |
+| Open Kibana with an Ingress               | Planned     | Optional file `07_kibana_ingress.yaml`, see the overview, section 8 |
 
 "Idea" means it was discussed. It is **not** a decision.

@@ -49,8 +49,9 @@ not belong to a namespace, and we also read objects from other namespaces.
 **Why a `Deployment` and not a `StatefulSet`?** We run one copy of each tool with one disk.
 A Deployment is enough for that.
 
-**Why no `Ingress`?** We open the tools with `kubectl port-forward`, so they are reachable
-only from your own machine.
+**Why no `Ingress` at first?** We start with `kubectl port-forward`, because it is the
+simplest way to learn and needs no extra file. Later you can add an optional Ingress for
+Grafana, so you can open it without `port-forward` (see "Open Grafana without port-forward").
 
 ## 4. The files
 
@@ -65,6 +66,7 @@ The number at the start of each name sets the order in which `kubectl` reads the
 | `05_prometheus.yaml`         | PVC, Deployment, Service                                             | Runs Prometheus                |
 | `06_kube_state_metrics.yaml` | ServiceAccount, ClusterRole, ClusterRoleBinding, Deployment, Service | Runs kube-state-metrics        |
 | `07_grafana.yaml`            | ConfigMap, PVC, Deployment, Service                                  | Runs Grafana                   |
+| `08_grafana_ingress.yaml`    | Ingress (optional, not created yet)                                  | Opens Grafana without port-forward |
 
 Every namespaced object here must use `namespace: task-app-monitoring`.
 
@@ -226,6 +228,59 @@ kubectl port-forward svc/grafana 3001:3000 -n task-app-monitoring
 ```
 
 Open <http://localhost:3001> and log in as `admin` with the password from your Secret.
+
+### Open Grafana without port-forward (Ingress)
+
+`port-forward` stops when you close the terminal. An **Ingress** is a rule that says "if the
+web address is `grafana.localhost`, send the traffic to the Grafana Service". Your cluster
+already has the **ingress-nginx** controller (class `nginx`) on `localhost:80`, so you only
+add one rule file.
+
+**Status:** this file is optional and **not created yet**.
+
+File `k8s/monitoring/08_grafana_ingress.yaml`:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ingress
+  namespace: task-app-monitoring
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: grafana.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana
+                port:
+                  number: 3000
+```
+
+| Setting                   | Meaning                                                                    |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `namespace`               | Must be the **same namespace** as the Service (`task-app-monitoring`)      |
+| `ingressClassName: nginx` | Use the ingress-nginx controller that is already installed                 |
+| `host: grafana.localhost` | The web address. `*.localhost` goes to your own machine, no `/etc/hosts` edit is needed |
+| `path: /` with `Prefix`   | Every page goes to Grafana                                                 |
+| `backend.service`         | The Service `grafana` on port `3000`                                       |
+
+```bash
+kubectl apply --dry-run=server -f k8s/monitoring/08_grafana_ingress.yaml   # check only
+kubectl apply -f k8s/monitoring/08_grafana_ingress.yaml
+kubectl get ingress -n task-app-monitoring
+```
+
+Open <http://grafana.localhost> and log in as before. You can stop the Grafana `port-forward`.
+
+- The task app keeps working. Its Ingress matches any host, and this rule matches only
+  `grafana.localhost`.
+- **Prometheus:** it has no login, so keep it on `port-forward`.
+- To remove it: `kubectl delete -f k8s/monitoring/08_grafana_ingress.yaml`
 
 ### Build a dashboard
 
