@@ -1,0 +1,146 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-pipeline
+  namespace: task-app-logging
+data:
+  logstash.conf: |
+    input {
+      beats {
+        port => 5044
+      }
+      # Test input: lets us send one log with curl. we remove it later.
+      http {
+        port => 8080
+      }
+    }
+
+    filter {
+      # 1. Remove the new line at the end of each message
+      mutate {
+        strip => ["message"]
+      }
+
+      # 2. Remove fields we do not need (less disk space, less clutter)
+      mutate {
+        remove_field => ["[agent]", "[kubernetes][node][labels]", "[kubernetes][namespace_labels]"]
+      }
+
+      # 3. Web server (nginx) access logs
+      if [kubernetes][pod][name] =~ /^task-app-web/ {
+        grok {
+          match => { "message" => '^%{IPORHOST:client_ip} - %{DATA:remote_user} \[%{HTTPDATE}\] "%{WORD:http_method} %{NOTSPACE:url_path} HTTP/%{NUMBER}" %{INT:http_status:int} %{INT:response_bytes:int} "%{DATA:referrer}" "%{DATA:user_agent_text}" "%{DATA:forwarded_for}"$' }
+          tag_on_failure => []
+        }
+        # Drop the Kubernetes health checks
+        if [user_agent_text] =~ /^kube-probe/ {
+          drop { }
+        }
+      }
+
+      # 4. Rails API logs
+      if [kubernetes][pod][name] =~ /^rails-api-app/ {
+        grok {
+          match => { "message" => '^\[%{UUID:request_id}\] %{GREEDYDATA:rails_message}$' }
+          tag_on_failure => []
+        }
+        # Drop the Kubernetes health checks
+        if [rails_message] =~ /^Started GET "\/(health|ready)"/ or [rails_message] =~ /^Processing by HealthController#/ {
+          drop { }
+        }
+      }
+
+      # 5. Sidekiq logs
+      if [kubernetes][pod][name] =~ /^rails-sidekiq-app/ {
+        grok {
+          match => { "message" => '^%{TIMESTAMP_ISO8601} pid=%{INT} tid=%{NOTSPACE} class=%{NOTSPACE:job_class} jid=%{NOTSPACE:job_id}(?: elapsed=%{NUMBER:job_seconds:float})? %{LOGLEVEL:log_level}: %{GREEDYDATA:job_event}$' }
+          tag_on_failure => []
+        }
+      }
+    }
+
+    output {
+      elasticsearch {
+        hosts => ["http://elasticsearch:9200"]
+        index => "task-app-logs-%{+YYYY.MM.dd}"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logstash
+  namespace: task-app-logging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: logstash
+  template:
+    metadata:
+      labels:
+        app: logstash
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsNonRoot: true
+      containers:
+        - name: logstash
+          image: docker.elastic.co/logstash/logstash:8.19.7
+          ports:
+            - name: beats
+              containerPort: 5044
+            - name: http
+              containerPort: 8080
+            - name: api
+              containerPort: 9600
+          env:
+            - name: LS_JAVA_OPTS
+              value: "-Xms512m -Xmx512m"
+            - name: PIPELINE_WORKERS
+              value: "2"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 768Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            tcpSocket:
+              port: 5044
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: 5044
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 9600
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: logstash-pipeline
+              mountPath: /usr/share/logstash/pipeline
+      volumes:
+        - name: logstash-pipeline
+          configMap:
+            name: logstash-pipeline
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logstash
+  namespace: task-app-logging
+spec:
+  selector:
+    app: logstash
+  ports:
+    - name: beats
+      port: 5044
+      targetPort: 5044
+    - name: http
+      port: 8080
+      targetPort: 8080  
