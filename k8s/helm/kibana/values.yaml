@@ -1,0 +1,24 @@
+replicaCount: 1
+
+image:
+  repository: docker.elastic.co/kibana/kibana
+  pullPolicy: IfNotPresent
+  tag: "8.19.7"
+elasticsearchHosts: "http://elasticsearch:9200"
+nodeOptions: "--max-old-space-size=512"
+
+service:
+  port: 5601
+
+ingress:
+  enabled: true
+  className: nginx
+  host: kibana.localhost
+
+resources:
+  limits:
+    cpu: 1
+    memory: 1Gi
+  requests:
+    cpu: 200m
+    memory: 512Mi
