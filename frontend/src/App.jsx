@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createTask, deleteTask, fetchInfo, fetchTasks } from "./api.js";
+import LoadTestPanel from "./LoadTestPanel.jsx";
 
 const POLL_MS = 2000;
 const STATUSES = ["pending", "processing", "done"];
@@ -117,6 +118,8 @@ export default function App() {
           <code>{info?.sidekiq?.processed ?? "?"}</code>
         </div>
       </section>
+
+      <LoadTestPanel />
 
       <form onSubmit={handleSubmit} className="form">
         <input
