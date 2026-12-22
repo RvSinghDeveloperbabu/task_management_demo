@@ -1,5 +1,22 @@
-image: { registry: "929219061160.dkr.ecr.ap-southeast-2.amazonaws.com", pullSecret: ecr-secret }
+# Local cluster (Docker Desktop). Uses images built on this machine:
+#   docker build -t task-app-backend:local  ../../backend
+#   docker build -t task-app-frontend:local ../../frontend
+# The tag must not be "latest", or Kubernetes tries to download the image.
+image:
+  registry: ""
+  pullSecret: ""
+  backend:  { tag: local }
+  frontend: { tag: local }
 config: { RAILS_LOG_LEVEL: debug }
-api: { hpa: { enabled: false } }
-sidekiq: { keda: { enabled: false } }
-ingress: { host: task.localhost }
+
+# Autoscaling is ON locally.
+# API: HPA adds pods when average CPU is above 70% of the request (needs metrics-server).
+api:
+  hpa: { enabled: true, min: 1, max: 5, cpu: 70 }
+
+# Sidekiq: KEDA adds pods when the Redis queue is longer than listLength per pod (needs KEDA).
+# listLength is 10 here (default is 100) so you can see it scale with a small test.
+sidekiq:
+  keda: { enabled: true, min: 1, max: 5, listLength: "10" }
+
+ingress: { host: "" }     # empty = match any host, so http://localhost works

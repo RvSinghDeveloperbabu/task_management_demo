@@ -17,29 +17,7 @@ Postgres must be running first, because the migration Job runs **before** the ap
 
 ---
 
-## 2. Spelling mistakes (already fixed on 2026-12-22)
-
-`helm lint` passes even with wrong Kubernetes field names. These mistakes were found on 2026-12-21 and are now fixed. Keep the list as a reminder of what to look for:
-
-| File in `task_app/templates/` | Wrong | Correct |
-|------|-------|---------|
-| `migration-job.yaml` | `apiVesrion` | `apiVersion` |
-| `migration-job.yaml` | `namespece` | `namespace` |
-| `migration-job.yaml` | `endFrom` | `envFrom` |
-| `migration-job.yaml` | `wait-for-Postgres` | `wait-for-postgres` (no capital letters) |
-| `api-deployment.yaml` | `runNonRoot` | `runAsNonRoot` |
-| `api-deployment.yaml` | `task-app-cofigmap` | `task-app-configmap` |
-| `api-hpa.yaml` | `avarageUtilization` | `averageUtilization` |
-| `api-hpa.yaml` | `periondSeconds` | `periodSeconds` |
-| `sidekiq-deployment.yaml` | `teeminationGracePeriodSeconds` | `terminationGracePeriodSeconds` |
-| `sidekiq-keda.yaml` | `minRelicaCount` | `minReplicaCount` |
-| `sidekiq-keda.yaml` | `maxRelicaCount` | `maxReplicaCount` |
-
-Check again after any change (section 3, step 5).
-
----
-
-## 3. Run on your local machine (Docker Desktop)
+## 2. Run on your local machine (Docker Desktop)
 
 Cost: free.
 
@@ -96,7 +74,6 @@ helm lint ./task_app -f task_app/values-local.yaml
 
 # Ask the cluster to check the YAML without creating anything. This catches spelling mistakes.
 helm template task-app ./task_app -n task-app-namespace -f task_app/values-local.yaml \
-  --set image.registry="" --set image.backend.tag=local --set image.frontend.tag=local \
   | kubectl apply --dry-run=server -f -
 ```
 
@@ -107,18 +84,28 @@ helm upgrade --install redis    ./redis    -n task-app-namespace
 kubectl get pods -n task-app-namespace       # wait until postgres-0 and redis-0 are Ready
 
 helm upgrade --install task-app ./task_app -n task-app-namespace \
-  -f task_app/values-local.yaml \
-  --set image.registry="" --set image.pullSecret="" \
-  --set image.backend.tag=local --set image.frontend.tag=local
+  -f task_app/values-local.yaml
 ```
-`values-local.yaml` points to ECR. The `--set` flags change it to your local images.
+`values-local.yaml` uses your local images (`task-app-backend:local` and `task-app-frontend:local`),
+so no ECR login is needed. ECR tokens expire after 12 hours, which is why `ecr-secret` stops working.
+
+**If the old plain-YAML objects are still in the cluster**, Helm stops with
+`invalid ownership metadata`. Delete the old app objects first (not Postgres, Redis or the Secret):
+```bash
+kubectl delete deploy/rails-api-app deploy/rails-sidekiq-app deploy/task-app-web \
+  svc/rails-api-service svc/task-app-web ingress/task-app-ingress hpa/rails-api-hpa \
+  -n task-app-namespace
+kubectl delete scaledobject rails-sidekiq-scaler -n task-app-namespace --ignore-not-found
+```
+If `postgres-0` and `redis-0` are already running and healthy, skip the two `helm upgrade` lines
+for them and install only `task-app`.
 
 ### Step 7: Test
 ```bash
 kubectl get pods,svc,ingress -n task-app-namespace
 kubectl logs job/rails-migration-job -n task-app-namespace
 ```
-Open http://task.localhost. Add a task. It should go `pending`, `processing`, `done`.
+Open http://localhost. Add a task. It should go `pending`, `processing`, `done`.
 
 If the page does not open:
 ```bash
@@ -146,7 +133,7 @@ kubectl delete namespace task-app-namespace   # also deletes the disks and the d
 
 ---
 
-## 4. Run on AWS (EKS)
+## 3. Run on AWS (EKS)
 
 **This costs money** (EKS, nodes, NAT Gateway, load balancer, disks, and RDS if Terraform creates it). Set a billing alert, and do the cleanup (step 10) the same day.
 
@@ -325,7 +312,7 @@ Then look in the AWS console under **EC2 > Volumes** and **Load Balancers**. The
 
 ---
 
-## 5. Daily Helm commands
+## 4. Daily Helm commands
 ```bash
 helm list -n task-app-namespace
 helm history task-app -n task-app-namespace
@@ -334,7 +321,7 @@ helm get values task-app -n task-app-namespace
 helm get manifest task-app -n task-app-namespace
 ```
 
-## 6. When something goes wrong
+## 5. When something goes wrong
 
 | What you see | Likely reason | Check |
 |--------------|---------------|-------|
@@ -348,13 +335,13 @@ helm get manifest task-app -n task-app-namespace
 
 Add `-n task-app-namespace` to these `kubectl` commands.
 
-## 7. Notes
+## 6. Notes
 - ConfigMap `task-app-configmap` is a Helm hook, so `helm uninstall` leaves it behind. Delete it by hand if you keep the namespace.
 - The migration Job runs `db:seed` on every upgrade. Make sure your seeds are safe to run twice.
 
 ---
 
-## 8. Logging and monitoring charts
+## 7. Logging and monitoring charts
 
 | Folder | What it installs | Release | Namespace |
 |--------|------------------|---------|-----------|
@@ -367,7 +354,7 @@ They replace the plain YAML in `../logging` and `../monitoring`, and the older `
 **Memory:** logging asks for about 2.5 GiB and monitoring about 0.6 GiB. On Docker Desktop, give it
 at least 8 GiB (**Settings > Resources**), or install only one of the two at a time.
 
-### 8.1 If you already applied the plain YAML
+### 7.1 If you already applied the plain YAML
 Helm refuses to take over objects it did not create. Remove the old ones first.
 **This deletes the stored logs, metrics and Grafana dashboards.** Export dashboards you want to keep.
 ```bash
@@ -377,7 +364,7 @@ kubectl delete -f ../monitoring/
 kubectl get pvc -A                 # delete leftover Elasticsearch PVCs if you want a clean start
 ```
 
-### 8.2 Local install
+### 7.2 Local install
 ```bash
 # logging
 helm upgrade --install logging ./logging -n task-app-logging --create-namespace \
@@ -395,7 +382,7 @@ kubectl get pods -n task-app-monitoring
 
 | Tool | Address |
 |------|---------|
-| Kibana | http://kibana.localhost (needs the Ingress controller from section 3) |
+| Kibana | http://kibana.localhost (needs the Ingress controller from section 2, step 3) |
 | Grafana | http://grafana.localhost (user `admin`) |
 | Prometheus | `kubectl port-forward svc/prometheus 9090 -n task-app-monitoring`, then http://localhost:9090/targets |
 
@@ -404,8 +391,8 @@ In Kibana, create a **Data View** with the pattern `task-app-logs-*`.
 If your app runs in another namespace, add `--set appNamespace=<name>` to the logging command,
 or Filebeat collects nothing.
 
-### 8.3 AWS install
-Do section 4 first. You need the EBS CSI driver and the `gp3` StorageClass (step 5).
+### 7.3 AWS install
+Do section 3 first. You need the EBS CSI driver and the `gp3` StorageClass (step 5).
 The app plus these tools needs more room than three `t3.medium` nodes may give. Use `t3.large`,
 or install one stack at a time.
 
@@ -425,14 +412,14 @@ kubectl port-forward svc/kibana 5601 -n task-app-logging
 kubectl port-forward svc/grafana 3001:3000 -n task-app-monitoring
 ```
 
-### 8.4 Check before installing
+### 7.4 Check before installing
 ```bash
 helm lint ./logging -f logging/values-local.yaml
 helm template logging ./logging -n task-app-logging -f logging/values-local.yaml | less
 helm template monitoring ./monitoring -n task-app-monitoring -f monitoring/values-local.yaml | less
 ```
 
-### 8.5 Remove
+### 7.5 Remove
 ```bash
 helm uninstall logging -n task-app-logging
 helm uninstall monitoring -n task-app-monitoring     # also deletes metrics and dashboards
@@ -440,7 +427,7 @@ kubectl delete pvc --all -n task-app-logging         # Helm keeps the Elasticsea
 ```
 On AWS, do this **before** `terraform destroy`.
 
-### 8.6 What to learn from these charts
+### 7.6 What to learn from these charts
 | Idea | Where to look |
 |------|---------------|
 | Keep a long config in a normal file and load it with `.Files.Get` | `logging/templates/logstash.yaml`, `monitoring/templates/prometheus.yaml` |
@@ -448,3 +435,144 @@ On AWS, do this **before** `terraform destroy`.
 | Cluster-wide objects need unique names | `templates/filebeat-rbac.yaml`, `templates/rbac.yaml` |
 | DaemonSet: one pod on every node | `logging/templates/filebeat.yaml` |
 | StatefulSet disk (kept) vs. PVC in a chart (deleted on uninstall) | `elasticsearch.yaml` vs. `prometheus.yaml` |
+
+---
+
+## 8. Important commands to check things
+
+All of these only read. They change nothing. Set the namespace once to save typing:
+```bash
+export NS=task-app-namespace
+```
+
+### 8.1 Quick health check (run these first)
+```bash
+kubectl config current-context                    # which cluster am I on? (docker-desktop = local)
+helm list -A                                      # which releases exist, and are they "deployed"?
+kubectl get pods -n $NS                           # all pods should be Running and READY 1/1
+kubectl get svc,ingress,hpa,scaledobject -n $NS   # services, web address, autoscalers
+kubectl get pvc -n $NS                            # disks should be "Bound"
+```
+
+| What you see | Meaning |
+|--------------|---------|
+| `Running` and `1/1` | Healthy |
+| `Pending` | No room on the node, or its disk is not ready |
+| `ImagePullBackOff` / `ErrImagePull` | The image cannot be downloaded (wrong name, or expired ECR login) |
+| `CrashLoopBackOff` | The app starts and stops again and again. Read the logs |
+| `CreateContainerConfigError` | A Secret or ConfigMap name or key is missing |
+| `Completed` | A finished job or pod. This is normal |
+
+### 8.2 Test the app from the web
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost/            # frontend page (200)
+curl -s http://localhost/api/info                                     # real answer from the API
+curl -s http://localhost/api/tasks                                    # latest tasks
+```
+`/api/info` should show `"failed":0` and `"enqueued":0` when nothing is waiting.
+
+**Careful:** `http://localhost/health` and `/ready` do **not** reach the API. The Ingress sends them to the
+frontend, which returns its normal page with code 200. This looks healthy but tests nothing. To test the API itself:
+```bash
+kubectl port-forward svc/rails-api-service 3000:80 -n $NS     # keep it running, use a new terminal
+curl localhost:3000/health        # alive
+curl localhost:3000/ready         # ready (503 if Postgres or Redis is down)
+```
+
+### 8.3 Look inside a pod that is not healthy
+```bash
+kubectl describe pod <pod-name> -n $NS                  # read the "Events" part at the bottom
+kubectl logs <pod-name> -n $NS --tail=100               # the last 100 log lines
+kubectl logs <pod-name> -n $NS --previous               # logs from before the last crash
+kubectl logs deploy/rails-api-app -n $NS --tail=100     # same, without looking up the pod name
+kubectl logs job/rails-migration-job -n $NS             # migration result (only for about 5 minutes)
+kubectl get events -n $NS --sort-by=.lastTimestamp | tail -20
+kubectl get events -n $NS --field-selector type=Warning
+```
+
+### 8.4 Check Postgres and Redis
+```bash
+kubectl exec redis-0 -n $NS -- redis-cli ping                    # answer: PONG
+kubectl exec redis-0 -n $NS -- redis-cli llen queue:default      # jobs waiting for Sidekiq
+kubectl exec postgres-0 -n $NS -- sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'   # "accepting connections"
+kubectl get endpoints postgres-service redis-service rails-api-service task-app-web -n $NS
+```
+An empty `ENDPOINTS` column means the Service finds no ready pod. The selector or the pod labels are wrong, or the pod is not ready.
+
+### 8.5 Check the settings that reached the pod
+```bash
+kubectl get cm task-app-configmap -n $NS -o yaml                       # no passwords in here
+kubectl exec deploy/rails-api-app -n $NS -- env | grep -E 'REDIS_URL|RAILS_LOG_LEVEL|BACKEND_URL'
+kubectl get secret task-app-secret -n $NS -o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'   # key NAMES only
+kubectl get deploy -n $NS -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image
+```
+Do not print secret values on screen, and never paste them into chat or Git.
+
+### 8.6 Check Helm
+```bash
+helm status task-app -n $NS              # state of the release
+helm history task-app -n $NS             # every revision, and which one failed
+helm get values task-app -n $NS          # the values you set (extra --set flags show here)
+helm get values task-app -n $NS --all    # all values, including the defaults
+helm get manifest task-app -n $NS        # the YAML Helm really installed
+helm lint ./task_app -f task_app/values-local.yaml
+helm template task-app ./task_app -n $NS -f task_app/values-local.yaml | less   # print only, nothing is installed
+```
+
+### 8.7 Check the chart on the cluster before installing
+```bash
+helm template task-app ./task_app -n $NS -f task_app/values-local.yaml \
+  | kubectl apply --dry-run=server -f -
+```
+The cluster checks every field name and rejects mistakes, but creates nothing.
+(`helm lint` passes even with misspelled field names, so always do this too.)
+
+### 8.8 Autoscaling
+```bash
+kubectl get hpa -n $NS                              # API CPU against the 70% target
+kubectl get hpa -n $NS -w                           # watch it live (stop with Ctrl+C)
+kubectl get scaledobject -n $NS                     # READY and ACTIVE should be True
+kubectl describe hpa rails-api-hpa -n $NS           # why it scaled up or down
+kubectl top pods -n $NS                             # CPU and memory use (needs metrics-server)
+kubectl get pods -n $NS -w                          # watch pods appear and disappear
+```
+KEDA scales Sidekiq down only after a cool-down time (about 5 minutes), so extra pods stay for a while.
+
+### 8.9 Restart and roll back
+```bash
+kubectl rollout status deploy/rails-api-app -n $NS      # wait until the new pods are ready
+kubectl rollout restart deploy/rails-api-app deploy/rails-sidekiq-app -n $NS   # restart after a new image
+kubectl rollout history deploy/rails-api-app -n $NS
+helm rollback task-app 1 -n $NS                         # go back to revision 1
+```
+
+### 8.10 Check access and tools
+```bash
+kubectl auth can-i list pods -n $NS          # do I have permission?
+kubectl get crd | grep keda                  # is KEDA installed?
+kubectl get pods -n ingress-nginx            # is the Ingress controller running?
+kubectl top nodes                            # is the node out of memory or CPU?
+kubectl describe node docker-desktop | sed -n '/Allocated resources/,/Events/p'
+docker images | grep task-app                # which local images exist?
+```
+
+### 8.11 Logging and monitoring stacks
+```bash
+kubectl get pods -n task-app-logging
+kubectl get pods -n task-app-monitoring
+kubectl exec -n task-app-logging elasticsearch-0 -- curl -s localhost:9200/_cluster/health?pretty
+kubectl exec -n task-app-logging elasticsearch-0 -- curl -s 'localhost:9200/_cat/indices?v'
+kubectl port-forward svc/prometheus 9090 -n task-app-monitoring     # then open localhost:9090/targets
+```
+
+### 8.12 AWS only
+```bash
+aws sts get-caller-identity                                   # which AWS account am I using?
+aws eks update-kubeconfig --region ap-southeast-2 --name task-app-eks
+kubectl get nodes -o wide
+kubectl get storageclass
+kubectl get csidriver ebs.csi.aws.com                         # needed for the Postgres and Redis disks
+kubectl get ingress -n $NS                                    # ADDRESS is the load balancer name
+kubectl logs -n kube-system deploy/aws-load-balancer-controller --tail=50   # why no load balancer?
+aws ecr describe-images --repository-name task-app-backend --region ap-southeast-2
+```
