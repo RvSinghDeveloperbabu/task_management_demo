@@ -1,0 +1,14 @@
+image: { registry: "929219061160.dkr.ecr.ap-southeast-2.amazonaws.com", pullSecret: "" }
+config: { RAILS_LOG_LEVEL: warn }
+api:
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: "2",  memory: 1Gi }
+  hpa: { enabled: true, min: 3, max: 10 }
+sidekiq: { keda: { enabled: true, min: 2, max: 10 } }
+ingress:
+  className: alb
+  host: ""
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip

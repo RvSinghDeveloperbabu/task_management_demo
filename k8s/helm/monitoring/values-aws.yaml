@@ -1,0 +1,5 @@
+prometheus:
+  retention: 2d
+  persistence: { size: 10Gi, storageClass: gp3 }
+grafana:
+  persistence: { size: 2Gi, storageClass: gp3 }

@@ -1,0 +1,2 @@
+grafana:
+  ingress: { enabled: true }

@@ -1,0 +1,3 @@
+persistence:
+  size: 20Gi
+  storageClass: postgres-gp3   # your 05_storageclass.yaml (EBS gp3, encrypted, Retain)

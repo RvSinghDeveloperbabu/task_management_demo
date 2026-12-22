@@ -1,0 +1,6 @@
+apiVersion: v2
+name: logging
+description: ELK logging stack (Elasticsearch, Logstash, Kibana, Filebeat)
+type: application
+version: 0.1.0
+appVersion: "8.19.7"

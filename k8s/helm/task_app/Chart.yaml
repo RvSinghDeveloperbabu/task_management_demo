@@ -1,0 +1,6 @@
+apiVersion: v2
+name: task_app          # must match the folder name, or helm lint complains
+description: Task Queue Demo (Rails API, Sidekiq, React frontend)
+type: application
+version: 0.1.0          # version of the chart itself
+appVersion: "1.0.0"     # version of the app inside

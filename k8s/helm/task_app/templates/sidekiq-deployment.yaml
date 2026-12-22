@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rails-sidekiq-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- if not .Values.sidekiq.keda.enabled }}
+  replicas: {{ .Values.sidekiq.replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: rails-sidekiq-app
+  template:
+    metadata:
+      labels:
+        app: rails-sidekiq-app
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- if .Values.image.pullSecret }}
+      imagePullSecrets:
+        - name: {{ .Values.image.pullSecret }}
+      {{- end}}
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: task-app-backend
+          image: {{ include "task-app.backendImage" . | quote }}
+          command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+          envFrom:
+            - configMapRef: { name: task-app-configmap }
+            - secretRef: { name: task-app-secret }
+          resources:
+            {{- toYaml .Values.sidekiq.resources | nindent 12}}

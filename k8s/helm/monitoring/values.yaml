@@ -1,0 +1,25 @@
+prometheus:
+  image: prom/prometheus:v3.1.0
+  retention: 6h                 # how long numbers are kept
+  persistence: { size: 5Gi, storageClass: "" }
+  resources:
+    requests: { cpu: 100m, memory: 400Mi }
+    limits:   { memory: 1Gi }
+
+kubeStateMetrics:
+  image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits:   { memory: 126Mi }
+
+grafana:
+  image: grafana/grafana:11.4.0
+  adminSecret: grafana-admin    # Secret you create yourself, key: password
+  persistence: { size: 1Gi, storageClass: "" }
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits:   { memory: 384Mi }
+  ingress:
+    enabled: false
+    className: nginx
+    host: grafana.localhost

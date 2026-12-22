@@ -1,0 +1,2 @@
+elasticsearch:
+  persistence: { size: 10Gi, storageClass: gp3 }

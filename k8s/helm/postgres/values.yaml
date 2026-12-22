@@ -1,0 +1,8 @@
+image: { repository: postgres, tag: 17-alpine, pullPolicy: IfNotPresent }
+service: { name: postgres-service, port: 5432 }
+persistence:
+  size: 20Gi
+  storageClass: ""
+resources:
+  requests: { cpu: 250m, memory: 256Mi }
+  limits: { memory: 512Mi }

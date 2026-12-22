@@ -1,0 +1,42 @@
+namespace: task-app-namespace
+
+image:
+  backend: { repository: task-app-backend, tag: latest }
+  frontend: { repository: task-app-frontend, tag: latest }
+  registry: ""
+  pullSecret: 
+
+config:
+  RAILS_LOG_LEVEL: info
+
+redis:
+  host: redis-service
+
+migration:
+  postgresHost: postgres-service
+
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits:   { cpu: "1",  memory: 768Mi }
+  hpa: { enabled: true, min: 1, max: 5, cpu: 70 }
+
+sidekiq:
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 64Mi }
+    limits:   { cpu: "1",  memory: 500Mi }
+  keda: { enabled: true, min: 1, max: 5, listLength: "100" }
+
+frontend:
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 128Mi }
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ""
+  annotations: {}

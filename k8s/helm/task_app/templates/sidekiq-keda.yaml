@@ -1,0 +1,19 @@
+{{- if .Values.sidekiq.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rails-sidekiq-scaler
+  namespace: {{ .Release.Namespace }}
+spec:
+  scaleTargetRef:
+    name: rails-sidekiq-app
+  minReplicaCount: {{ .Values.sidekiq.keda.min }}
+  maxReplicaCount: {{ .Values.sidekiq.keda.max }}
+  triggers:
+    - type: redis
+      metadata:
+        address: {{ .Values.redis.host }}.{{ .Release.Namespace }}.svc.cluster.local:6379
+        databaseIndex: "0"
+        listName: queue:default
+        listLength: {{ .Values.sidekiq.keda.listLength | quote }}
+{{- end}}

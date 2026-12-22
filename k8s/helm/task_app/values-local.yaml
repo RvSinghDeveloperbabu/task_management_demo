@@ -1,0 +1,5 @@
+image: { registry: "929219061160.dkr.ecr.ap-southeast-2.amazonaws.com", pullSecret: ecr-secret }
+config: { RAILS_LOG_LEVEL: debug }
+api: { hpa: { enabled: false } }
+sidekiq: { keda: { enabled: false } }
+ingress: { host: task.localhost }
