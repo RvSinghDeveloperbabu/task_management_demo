@@ -1,0 +1,31 @@
+# Single small server running k3s (terraform/ec2-k3s).
+# Small memory limits: a t3.micro has only 1 GiB in total.
+# Pass the registry when you install (it holds your AWS account id):
+#   --set image.registry=$(terraform -chdir=../../terraform/ec2-k3s output -raw ecr_registry)
+image:
+  registry: ""
+  pullSecret: ecr-secret      # the server renews this secret every 6 hours
+  backend:  { tag: v1 }
+  frontend: { tag: v1 }
+config: { RAILS_LOG_LEVEL: info }
+
+api:
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 384Mi }
+  hpa: { enabled: true, min: 1, max: 2, cpu: 70 }   # k3s has metrics-server built in
+
+sidekiq:
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  keda: { enabled: false }    # KEDA needs about 300 MiB more. Use t3.small or bigger to turn it on.
+
+frontend:
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits:   { cpu: 200m, memory: 96Mi }
+
+ingress:
+  className: traefik          # k3s includes Traefik, not nginx
+  host: ""

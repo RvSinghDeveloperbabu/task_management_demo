@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createTask, deleteTask, fetchInfo, fetchTasks } from "./api.js";
 import LoadTestPanel from "./LoadTestPanel.jsx";
+import ToolLinks from "./ToolLinks.jsx";
 
 const POLL_MS = 2000;
 const STATUSES = ["pending", "processing", "done"];
@@ -99,6 +100,8 @@ export default function App() {
     <main className="container">
       <h1>Task Queue Demo</h1>
       <p className="subtitle">React → Rails API → Sidekiq → Postgres / Redis</p>
+
+      <ToolLinks />
 
       <section className="info">
         <div>

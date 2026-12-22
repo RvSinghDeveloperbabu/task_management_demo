@@ -1,0 +1,6 @@
+persistence:
+  size: 1Gi
+  storageClass: ""
+resources:
+  requests: { cpu: 50m, memory: 48Mi }
+  limits:   { cpu: 200m, memory: 128Mi }

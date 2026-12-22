@@ -152,3 +152,14 @@ code { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space
 }
 .load-card button.stop { background: #c53030; }
 .load-stats { font-variant-numeric: tabular-nums; }
+
+.tool-links { display: flex; gap: 8px; margin: -8px 0 20px; flex-wrap: wrap; }
+.tool-links a {
+  padding: 6px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.tool-links a:hover { opacity: 0.7; }
